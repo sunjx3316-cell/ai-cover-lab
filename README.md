@@ -10,6 +10,21 @@
 完整离线版本见 [GitHub Releases](https://github.com/sunjx3316-cell/ai-cover-lab/releases)。下载所有分卷及安装脚本，双击 `Install-Offline.cmd` 校验、合并和解压，然后双击解压目录中的 `Start-Cover.cmd`。
 详见 [Release 使用说明](RELEASE_NOTES.md)。离线版无需预装 Python、Git 或 CUDA Toolkit，仍需兼容的 NVIDIA 驱动。
 
+### Windows 运行库修复（v0.1.1-beta）
+
+旧版 v0.1.0-beta 的 PyTorch 2.4.0 在部分电脑上会报告 `fbgemm.dll` / WinError 126。
+请下载 [v0.1.1-beta 更新包](https://github.com/sunjx3316-cell/ai-cover-lab/releases/tag/v0.1.1-beta) 的修复 ZIP 和全部 **5 个 `.whl.partXX` 文件**。此版本是更新包，不是单独运行的软件。
+
+1. 已安装旧版的用户不需要重新下载完整离线包。新用户先按上面的步骤安装 v0.1.0-beta，再应用更新。
+2. 将 5 个分卷和修复 ZIP 放在同一文件夹，解压修复 ZIP，不要移动解压出的文件夹。
+3. 用旧安装目录的 `Stop-Cover.cmd` 结束软件、训练和转换任务。
+4. 双击解压文件夹内的 `Update-Runtime.cmd`，选择包含 `Start-Cover.cmd` 的原安装目录。
+5. 等待校验、安装和运行库检测完成，再从原目录双击 `Start-Cover.cmd`。
+
+更新为官方配套的 PyTorch / torchaudio 2.4.1、torchvision 0.19.1（CUDA 12.4），保留声线、训练素材及歌曲。
+更新期间需至少 20 GiB 空闲磁盘；全程离线，不需要管理员权限，不安装 CUDA Toolkit，也不修改系统 DLL。
+请勿从第三方 DLL 网站下载替换文件。
+
 已安装：双击 `Start-Cover.cmd`，自动打开本地网页，优先使用 7867 端口。
 首次安装：先安装 Git，再双击 `Setup.cmd`。默认安装到 `D:\AI-Cover-Lab`。
 没有 D 盘时，可执行：

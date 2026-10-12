@@ -1,3 +1,19 @@
+# v0.1.1-beta：Windows 运行库修复更新
+
+这是针对 v0.1.0-beta 的离线更新包，不能单独启动。完整基础安装包仍在旧版 Release。
+
+- 官方 PyTorch / torchaudio 升至 2.4.1、torchvision 升至 0.19.1，保持 CUDA 12.4。
+- 修复旧版 PyTorch 在部分 Windows 电脑上无法加载 `fbgemm.dll` 的已知问题。
+- 启动时检查运行库，优先加载已有的应用内 MSVC DLL，不向 System32 写文件。
+- 更新前校验所有分卷及完整官方轮子的 SHA256；失败回滚，不改动模型、训练数据和成品音频。
+
+下载修复 ZIP 和全部 5 个 `.whl.partXX` 附件，放在同一目录；解压 ZIP，保持分卷位于解压文件夹旁。
+先用旧目录的 `Stop-Cover.cmd` 结束任务，再运行修复文件夹内的 `Update-Runtime.cmd`，选择原安装目录。
+更新期间至少需要 20 GiB 可用空间。完成后从原目录启动 `Start-Cover.cmd`。
+
+验证范围：回归测试、官方二进制 PE 导入检查、隔离安装目录中的实际 DLL 加载路径检查，以及本机 NVIDIA GPU 音频转换与三轨分离。
+这不是全新 Windows 虚拟机上的验证；仍需要 Windows 10/11 x64 和兼容的 NVIDIA 驱动。
+
 # AI Cover Lab v0.1.0-beta
 
 Windows x64 完整离线测试版，包含分离、RVC 声线训练、参考转换和已授权的“凑企鹅”第 25 轮推理模型。

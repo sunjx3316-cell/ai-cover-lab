@@ -11,6 +11,8 @@ def run(command, cwd):
     result = subprocess.run(command, cwd=cwd, capture_output=True, text=True,
                             encoding='utf-8', errors='replace', timeout=600)
     print(result.stdout, flush=True)
+    if result.stderr:
+        print(result.stderr, flush=True)
     if result.returncode:
         raise RuntimeError(result.stderr[-5000:])
     return result.stdout
@@ -29,6 +31,7 @@ if __name__ == '__main__':
     os.environ['PYTHONPATH'] = str(root)
     os.environ['HF_HUB_OFFLINE'] = '1'
     os.environ['TRANSFORMERS_OFFLINE'] = '1'
+    run([str(python), str(root / 'check_runtime.py'), *(['--gpu'] if args.gpu else [])], root)
     run([str(python), '-c',
          'import sys, pathlib, torch, faiss, gradio, soundfile; '
          'assert pathlib.Path(sys.prefix).resolve()==pathlib.Path(sys.executable).resolve().parent; '

@@ -2,6 +2,8 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+from native_runtime import prepare
+prepare(ROOT)
 REPO = ROOT / 'external' / 'YingMusic-SVC'
 for name, value in {
     'HF_HOME': ROOT / 'cache' / 'huggingface',

@@ -27,6 +27,8 @@ foreach ($Port in 7867..7886) {
   if ($Selected) { break }
 }
 if (-not $Selected) { throw 'No free port between 7867 and 7886.' }
+& $Python "$Lab\check_runtime.py"
+if ($LASTEXITCODE -ne 0) { throw 'Native runtime check failed. Apply the Windows runtime update from GitHub Releases.' }
 $env:AI_COVER_PORT = [string]$Selected
 $Process = Start-Process -FilePath $Python -ArgumentList @('-u', "`"$Lab\app.py`"") -WorkingDirectory $Lab -WindowStyle Hidden -PassThru -RedirectStandardOutput "$Lab\logs\web.out.log" -RedirectStandardError "$Lab\logs\web.err.log"
 for ($i = 0; $i -lt 90; $i++) {

@@ -41,7 +41,7 @@ if (-not (Test-Path -LiteralPath $Python)) {
   & $Uv venv --python 3.10.22 "$Lab\envs\ying"
   if ($LASTEXITCODE -ne 0) { throw 'Environment installation failed' }
 }
-& $Uv pip install --python $Python torch==2.4.0 torchaudio==2.4.0 torchvision==0.19.0 --index-url https://download.pytorch.org/whl/cu124
+& $Uv pip install --python $Python torch==2.4.1 torchaudio==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu124
 if ($LASTEXITCODE -ne 0) { throw 'CUDA PyTorch installation failed' }
 & $Uv pip install --python $Python -r "$Lab\requirements-engine.txt"
 if ($LASTEXITCODE -ne 0) { throw 'Engine dependencies installation failed' }
