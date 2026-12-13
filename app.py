@@ -5,6 +5,7 @@ faulthandler.dump_traceback_later(60, repeat=True)
 print('Starting local cover interface...', flush=True)
 import json
 import os
+import sys
 import threading
 import time
 import uuid
@@ -17,6 +18,7 @@ from exports import save_export, restore_latest, create_server
 import voice_training
 from process_runner import run_process
 from voice_selection import resolve_source
+from range_match import key_shift
 print('Audio workflow imported.', flush=True)
 
 os.environ['PATH'] = str(lab_env.ROOT / 'runtime') + os.pathsep + os.environ.get('PATH', '')
@@ -86,7 +88,8 @@ def delete_voice(voice_id):
     shutil.rmtree(folder)
     return gr.Dropdown(choices=voice_choices(), value=None), '声线已删除'
 
-def pipeline(reference, voice_id, song, pure_vocal, steps, pitch, start, duration, vocal_gain, harmony_gain, source_mode=None):
+def pipeline(reference, voice_id, song, pure_vocal, steps, pitch, start, duration, vocal_gain, harmony_gain,
+             source_mode=None, mode='手动', tone_mode='关闭', tone=0, preview=False):
     if not song:
         raise gr.Error('请上传歌曲或纯人声音轨')
     try:
@@ -106,8 +109,13 @@ def pipeline(reference, voice_id, song, pure_vocal, steps, pitch, start, duratio
             if not (lab_env.ROOT / 'models/YingMusic-SVC-full.pt').exists():
                 raise ValueError('免训练转换后端未安装。请选择已训练声线，或运行 powershell -ExecutionPolicy Bypass -File setup.ps1 -Feature Ying 安装可选后端。')
             decode(source_ref, ref, duration=10, mono=True)
+        if preview:
+            duration = 15
         decode(song, job / 'input/song.wav', start=start, duration=duration)
-        (job / 'settings.json').write_text(json.dumps({'engine': 'Applio/RVC' if trained else 'YingMusic-SVC', 'voice_id': voice_id, 'steps': steps, 'pitch': pitch, 'start': start, 'duration': duration, 'vocal_gain_db': vocal_gain, 'original_harmony_gain_db': harmony_gain}), encoding='utf-8')
+        settings = dict(engine='Applio/RVC' if trained else 'YingMusic-SVC', voice_id=voice_id,
+                        steps=steps, mode=mode, start=start, duration=duration, validation_only=preview,
+                        vocal_gain_db=vocal_gain, original_harmony_gain_db=harmony_gain)
+        voice_training.write_json(job / 'settings.json', settings)
         if pure_vocal:
             lead = job / 'input/song.wav'
         else:
@@ -118,28 +126,78 @@ def pipeline(reference, voice_id, song, pure_vocal, steps, pitch, start, duratio
             lead, backing, instrumental = [stems / f'{name}.wav' for name in ('vocals', 'backing_vocal', 'instrumental')]
             for path in (lead, backing, instrumental):
                 validate(path)
-        if trained:
-            converted = job / 'converted' / 'rvc.wav'
-            conversion = run_process(voice_training.rvc_command(lead, converted, model, index, int(pitch)),
-                                     job / 'convert.log', voice_training.APPLIO, STOP)
-        else:
-            conversion = stage('convert', job, lead, reference=ref, steps=int(steps), pitch=int(pitch), stop=STOP)
-        for log in conversion:
-            yield f'正在转换声线 · 已运行 {int(time.monotonic() - started)} 秒', str(lead), str(backing) if backing else None, None, None, None
-        converted = next((job / 'converted').glob('*.wav'))
-        stats = validate(converted)
-        if stats['rms'] < 1e-5:
-            raise RuntimeError('转换结果接近静音，请检查参考音频和分离主唱')
-        cover = job / 'cover.wav'
-        mix_stats = mix(converted, instrumental, backing, cover, vocal_gain, harmony_gain)
-        (job / 'validation.json').write_text(json.dumps({'vocal': stats, 'mix': mix_stats}), encoding='utf-8')
-        yield f'制作完成 · {int(time.monotonic() - started)} 秒', str(lead), str(backing) if backing else None, str(converted), str(cover), str(cover)
+        raw = (str(lead), str(backing) if backing else None)
+        pitch = int(pitch) if mode == '手动' else 0
+        tone = float(tone) if tone_mode == '手动' else 0
+        plan = dict(pitch=pitch, formant=tone, fallback=False)
+        if mode == '自动适配' or tone or (pitch and tone_mode == '自动'):
+            command = [sys.executable, '-u', lab_env.ROOT / 'range_match.py', '--lead', lead, '--job', job]
+            if mode != '自动适配':
+                command += ['--pitch', pitch]
+            elif trained:
+                command += ['--features', voice_training.experiment(voice_id[4:]) / 'f0_voiced', '--model', model]
+            else:
+                command += ['--reference', ref]
+            if tone_mode != '自动':
+                command += ['--formant', tone]
+            for _ in run_process(command, job / 'range.log', lab_env.ROOT, STOP):
+                yield '正在分析音域与音色…', *raw, None, None, None
+            plan = json.loads((job / 'range.json').read_text(encoding='utf-8'))
+        pitch, tone = plan['pitch'], plan['formant']
+        bed = key_shift(pitch) if instrumental else 0
+        settings.update(plan, bed_shift=bed)
+        voice_training.write_json(job / 'settings.json', settings)
+        summary = f'主唱 {pitch:+d} 半音'
+        if instrumental:
+            summary += f' · 伴奏与和声 {bed:+d} 半音'
+        if tone:
+            summary += f' · 共振峰 {tone:+.2f} 半音'
+        if plan['fallback']:
+            summary += ' · 有效音高数据不足，已保留原调'
+        variants = [False, True] if preview and (pitch or tone) else [True]
+        for adapted in variants:
+            work = job if adapted else job / 'baseline'
+            work.mkdir(exist_ok=True)
+            source = job / 'adapted.wav' if adapted and tone else lead
+            shift = pitch if adapted else 0
+            label = summary if adapted else '原调对照'
+            if trained:
+                dest = work / 'converted' / 'rvc.wav'
+                conversion = run_process(voice_training.rvc_command(source, dest, model, index, shift),
+                                         work / 'convert.log', voice_training.APPLIO, STOP)
+            else:
+                conversion = stage('convert', work, source, reference=ref, steps=int(steps), pitch=shift, stop=STOP)
+            for _ in conversion:
+                yield f'正在转换 · {label} · {int(time.monotonic() - started)} 秒', *raw, None, None, None
+            converted = next((work / 'converted').glob('*.wav'))
+            stats = validate(converted)
+            if stats['rms'] < 1e-5:
+                raise RuntimeError('转换结果接近静音，请检查参考音频和分离主唱')
+            if STOP.is_set():
+                raise RuntimeError('任务已停止')
+            yield f'正在混音 · {label}', *raw, None, None, None
+            cover = work / 'cover.wav'
+            mix_stats = mix(converted, instrumental, backing, cover, vocal_gain, harmony_gain, bed if adapted else 0)
+            voice_training.write_json(work / 'validation.json', dict(vocal=stats, mix=mix_stats))
+        if preview and len(variants) == 1:
+            summary += ' · 与原调相同'
+        yield f'{"试听" if preview else "制作"}完成 · {summary} · {int(time.monotonic() - started)} 秒', *raw, str(converted), str(cover), str(cover)
     except Exception as exc:
         (job / 'error.txt').write_text(str(exc), encoding='utf-8')
         if STOP.is_set():
             yield '任务已停止', str(lead) if lead else None, str(backing) if backing else None, None, None, None
         else:
             raise gr.Error(f'制作失败，日志位于 {job}\n{str(exc)[-1600:]}')
+
+def compare(reference, voice_id, song, pure_vocal, steps, pitch, start, duration, vocal_gain, harmony_gain,
+            source_mode, mode, tone_mode, tone):
+    for message, _, _, _, result, _ in pipeline(reference, voice_id, song, pure_vocal, steps, pitch, start,
+                                                 duration, vocal_gain, harmony_gain, source_mode, mode,
+                                                 tone_mode, tone, preview=True):
+        baseline = Path(result).parent / 'baseline/cover.wav' if result else None
+        original = str(baseline) if baseline and baseline.is_file() else None
+        yield message, gr.Audio(value=original, visible=bool(original)), gr.Audio(value=result, visible=bool(result))
+
 
 def preferred_voice():
     choices = voice_choices()
@@ -148,15 +206,15 @@ def preferred_voice():
 
 def voice_description(value):
     if not value:
-        return '尚未选择声线', gr.Slider(interactive=True)
+        return '尚未选择声线', gr.Slider(interactive=True, render=False)
     if value.startswith('rvc:'):
         data = voice_training.read_project(value[4:])
         active = data.get('active')
         if not active:
-            return '模型未入库', gr.Slider(interactive=False)
+            return '模型未入库', gr.Slider(interactive=False, render=False)
         checked = '未完整验收' if active.get('validation_bypassed') else '已验收'
-        return f'RVC · 第 {active["epoch"]} 轮 · 已保存 · {checked}', gr.Slider(interactive=False)
-    return 'YingMusic · 参考声线', gr.Slider(interactive=True)
+        return f'RVC · 第 {active["epoch"]} 轮 · 已保存 · {checked}', gr.Slider(interactive=False, render=False)
+    return 'YingMusic · 参考声线', gr.Slider(interactive=True, render=False)
 
 
 def switch_source(mode, voice_id):
@@ -243,16 +301,23 @@ with gr.Blocks(title='AI Cover Lab', css=css, theme=theme) as app:
                     with gr.Row():
                         start = gr.Number(label='起始位置 / 秒', value=0, minimum=0, min_width=130)
                         duration = gr.Number(label='制作时长 / 秒（0 为整首）', value=30, minimum=0, min_width=170)
-                    with gr.Accordion('音高与混音', open=False):
-                        pitch = gr.Slider(label='移调 / 半音', minimum=-12, maximum=12, step=1, value=0)
+                    mode = gr.Radio(['自动适配', '原调', '手动'], label='音域匹配', value='自动适配')
+                    pitch = gr.Slider(label='主唱移调 / 半音', minimum=-12, maximum=12, step=1, value=0, visible=False)
+                    with gr.Accordion('音色与混音', open=False):
+                        tone_mode = gr.Radio(['自动', '关闭', '手动'], label='共振峰调整', value='自动')
+                        tone = gr.Slider(label='共振峰 / 半音', minimum=-2, maximum=2, step=0.1, value=0, visible=False)
                         vocal_gain = gr.Slider(label='翻唱人声 / dB', minimum=-12, maximum=12, step=1, value=3)
                         harmony_gain = gr.Slider(label='原曲和声 / dB（-48 关闭）', minimum=-48, maximum=0, step=1, value=-16)
                         steps = gr.Slider(label='YingMusic 推理步数', minimum=10, maximum=100, step=10, value=50,
                                           interactive=not bool(preferred_voice() and preferred_voice().startswith('rvc:')))
                     with gr.Row():
-                        run = gr.Button('开始制作', variant='primary', scale=3, elem_classes='primary-action')
-                        stop = gr.Button('停止', scale=1)
+                        run = gr.Button('开始制作', variant='primary', scale=3, min_width=102, elem_classes='primary-action')
+                        audition = gr.Button('对比试听 15 秒', scale=2, min_width=128)
+                        stop = gr.Button('停止', scale=1, min_width=64)
             status = gr.Textbox(label='制作状态', value='就绪', interactive=False, lines=2)
+            with gr.Row():
+                original_sample = gr.Audio(label='原调翻唱', visible=False, interactive=False)
+                matched_sample = gr.Audio(label='当前设置', visible=False, interactive=False)
             with gr.Column(elem_classes='result-section'):
                 gr.Markdown('## 成品', elem_classes='section-heading')
                 output = gr.Audio(label='成品歌曲', type='filepath', interactive=False)
@@ -282,7 +347,12 @@ with gr.Blocks(title='AI Cover Lab', css=css, theme=theme) as app:
     voice.input(lambda: '声线库', outputs=source_mode, queue=False)
     source_mode.change(switch_source, [source_mode, voice], [reference_group, voice, voice_info, steps], queue=False)
     stop.click(stop_job, outputs=status, queue=False)
-    run.click(pipeline, [reference, voice, song, pure, steps, pitch, start, duration, vocal_gain, harmony_gain, source_mode],
+    mode.change(lambda value: gr.Slider(visible=value == '手动'), mode, pitch, queue=False)
+    tone_mode.change(lambda value: gr.Slider(visible=value == '手动'), tone_mode, tone, queue=False)
+    controls = [reference, voice, song, pure, steps, pitch, start, duration, vocal_gain, harmony_gain,
+                source_mode, mode, tone_mode, tone]
+    audition.click(compare, controls, [status, original_sample, matched_sample], concurrency_id='gpu', concurrency_limit=1)
+    run.click(pipeline, controls,
               [status, lead_out, backing_out, converted_out, output, download], concurrency_id='gpu', concurrency_limit=1)
 
 if __name__ == '__main__':

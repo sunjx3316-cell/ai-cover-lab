@@ -12,6 +12,7 @@ tensorboard==2.18.0
 noisereduce==3.0.3
 pedalboard==0.9.17
 stftpitchshift==2.0
+python-stretch==0.3.1
 torchcrepe==0.0.23
 torchfcpe==0.0.4
 click==8.1.8

@@ -1,3 +1,22 @@
+# v0.1.2-beta 音域适配更新
+
+**已能正常制作的 Windows 离线版用户只需下载 [AI-Cover-Lab-Range-Update-v0.1.2.zip](https://github.com/sunjx3316-cell/ai-cover-lab/releases/download/v0.1.2-beta/AI-Cover-Lab-Range-Update-v0.1.2.zip)。** 更新包内含移调组件，无需重训已有声线。
+
+1. 等制作、训练完成或保存进度，双击原目录里的 `Stop-Cover.cmd`。
+2. 把更新 ZIP 解压到独立文件夹，双击其中的 `Update-Range.cmd`。
+3. 选择包含 `Start-Cover.cmd` 的原安装目录。看到 `Update complete` 后，从原目录双击 `Start-Cover.cmd`。
+
+首次安装请先下载 [v0.1.0-beta 完整离线版](https://github.com/sunjx3316-cell/ai-cover-lab/releases/tag/v0.1.0-beta)，按该页说明运行 `Install-Offline.cmd`。建议接着安装 [v0.1.1-beta 运行库修复包](https://github.com/sunjx3316-cell/ai-cover-lab/releases/tag/v0.1.1-beta)，最后应用本次更新。若出现 `fbgemm.dll` 或 WinError 126，请先修复运行库。GitHub 的 Source code 仅供开发者使用。
+
+## 使用方法
+
+- 默认开启「自动适配」。根据主唱和目标声线的音高分布，为本次制作选一个固定调幅。音高数据不足时保留原调。
+- 伴奏和和声跟随主唱调性，优先选择移调幅度较小的等效音区。例如主唱升 7 个半音时，伴奏降 5 个半音。主唱变动整八度时，伴奏保持原样。
+- 「音色与混音」支持自动、关闭或手动调整共振峰。自动值随主唱调幅变化。
+- 从有人声的位置点「对比试听 15 秒」。若无需调整，仅输出一个版本。整首会重新估算音域，想沿用试听的调幅可改为「手动」并填入状态栏显示的半音数。
+
+本次更新只替换应用代码和移调组件，不附带歌曲、声线权重或训练素材。已有引擎及模型沿用各自的授权条件，YingMusic 权重限非商业使用（CC BY-NC 4.0）。
+
 # v0.1.1-beta：Windows 运行库修复更新
 
 这是针对 v0.1.0-beta 的离线更新包，不能单独启动。完整基础安装包仍在旧版 Release。

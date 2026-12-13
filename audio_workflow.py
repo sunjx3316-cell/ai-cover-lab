@@ -74,7 +74,7 @@ def stage(action, output, input_path, reference=None, steps=50, pitch=0, stop=No
         detail = log.read_text(encoding='utf-8', errors='replace')[-3500:]
         raise RuntimeError(f'{action} failed.\n{detail}')
 
-def mix(vocal, instrumental, backing, target, vocal_gain=3, harmony_gain=-16):
+def mix(vocal, instrumental, backing, target, vocal_gain=3, harmony_gain=-16, bed_shift=0):
     lead, sr = sf.read(vocal, always_2d=True, dtype='float32')
     lead = np.repeat(lead, 2, axis=1) if lead.shape[1] == 1 else lead[:, :2]
     tracks = [(lead, vocal_gain)]
@@ -88,9 +88,14 @@ def mix(vocal, instrumental, backing, target, vocal_gain=3, harmony_gain=-16):
     # to a generated vocal that may be one hop shorter.
     frames = len(tracks[1][0]) if instrumental else len(lead)
     mixed = np.zeros((frames, 2), dtype='float32')
-    for wave, gain in tracks:
+    for wave, gain in tracks[1:]:
         n = min(frames, len(wave))
         mixed[:n] += wave[:n] * 10 ** (gain / 20)
+    if bed_shift and len(tracks) > 1:
+        from range_match import shift_stereo
+        mixed = shift_stereo(mixed, sr, bed_shift)
+    n = min(frames, len(lead))
+    mixed[:n] += lead[:n] * 10 ** (vocal_gain / 20)
     peak = np.max(np.abs(mixed))
     if peak > 0.97:
         mixed *= 0.97 / peak

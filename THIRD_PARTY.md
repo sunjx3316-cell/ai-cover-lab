@@ -12,6 +12,9 @@ license files intact.
   55fe0b976a6990bb75261c32ccecf6bfca3198f1.
 - CUDA PyTorch: https://pytorch.org (separate upstream license).
 - Gradio: https://github.com/gradio-app/gradio (Apache-2.0).
+- python-stretch 0.3.1: https://github.com/gregogiudici/python-stretch (MIT).
+  The range update ships the original CPython 3.10 Windows x64 wheel with
+  notices for Signalsmith Stretch, Signalsmith DSP (MIT) and nanobind (BSD-3-Clause).
 - imageio-ffmpeg is BSD-2-Clause; its Windows binary is separately licensed.
   The online installer currently receives a GPLv3 FFmpeg 7.1 Gyan static build.
   The offline builder requires an audited LGPL shared FFmpeg distribution and

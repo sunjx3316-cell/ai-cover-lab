@@ -3,11 +3,12 @@
 本地 AI 翻唱：三轨分离、专属声线训练、独立验收试听、声线入库、成品导出。
 目前验证环境为 Windows、Python 3.10、RTX 4060 Laptop 8GB、CUDA PyTorch 2.4。
 
-即用版本请从 GitHub Releases 下载离线分卷与安装脚本；源码 ZIP 不是运行包。
+**[v0.1.2-beta 音域适配更新](https://github.com/sunjx3316-cell/ai-cover-lab/releases/tag/v0.1.2-beta)** 支持自动选调、伴奏与和声同步变调、共振峰调节，以及 15 秒对比试听。
+已能正常制作的 Windows 离线版用户只需下载该页的 `AI-Cover-Lab-Range-Update-v0.1.2.zip`。保存进度并运行旧目录的 `Stop-Cover.cmd`，单独解压更新包，双击 `Update-Range.cmd` 选择原安装目录，更新成功后运行 `Start-Cover.cmd`。
 
 ## 启动与安装
 
-完整离线版本见 [GitHub Releases](https://github.com/sunjx3316-cell/ai-cover-lab/releases)。下载所有分卷及安装脚本，双击 `Install-Offline.cmd` 校验、合并和解压，然后双击解压目录中的 `Start-Cover.cmd`。
+首次使用请从 [v0.1.0-beta 完整离线版](https://github.com/sunjx3316-cell/ai-cover-lab/releases/tag/v0.1.0-beta) 下载所有分卷、`offline-manifest.json` 及两个安装脚本，双击 `Install-Offline.cmd` 校验、合并和解压。建议依次安装下方的 v0.1.1 运行库修复和上方的 v0.1.2 音域适配更新。GitHub 自动生成的源码 ZIP 不含运行环境和模型。
 详见 [Release 使用说明](RELEASE_NOTES.md)。离线版无需预装 Python、Git 或 CUDA Toolkit，仍需兼容的 NVIDIA 驱动。
 
 ### Windows 运行库修复（v0.1.1-beta）
@@ -72,6 +73,7 @@ powershell -ExecutionPolicy Bypass -File setup.ps1 -Feature Ying
 已训练声线优先被默认选中，残留的参考音频不会覆盖声线库选择。
 只有主动选择“参考音频”时才使用上传的参考录音。YingMusic 推理步数对 RVC 模型不适用。
 上传歌曲，先做短片段确认。制作时长设为 0 可处理整首。
+默认按整段音域自动选调。选择有人声的起始位置，点「对比试听 15 秒」比较原调和适配版。两者相同时只生成一个版本。整首自动选调可能与片段不同，可手动锁定试听的半音数。伴奏与和声按最接近原调的等效八度同步调整。「音色与混音」里可以关闭或微调共振峰。
 分离模块保持主唱、和声、伴奏三轨；仅转换主唱。
 “原曲和声混回”设为 -48 可关闭原唱和声。
 

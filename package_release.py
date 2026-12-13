@@ -5,7 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FILES = ['native_runtime.py', 'check_runtime.py', 'update_runtime.py', 'Update-Runtime.cmd',
-         'update-runtime.ps1', 'test_runtime_fix.py',
+         'update-runtime.ps1', 'test_runtime_fix.py', 'range_match.py', 'test_range_match.py',
+         'Update-Range.cmd', 'update-range.ps1', 'update_range.py', 'package_range.py',
          'app.py', 'lab_env.py', 'audio_workflow.py', 'worker.py', 'process_runner.py',
          'exports.py', 'voice_training.py', 'training_ui.py', 'voice_selection.py', 'rvc_worker.py', 'train_rvc.py', 'evaluate_voice.py',
          'prepare_rvc.py', 'prepare_models.py', 'setup.ps1', 'Setup.cmd', 'start.ps1', 'Start-Cover.cmd',
